@@ -32,6 +32,9 @@ public final class RecordingOverlay {
     let overlay: RecordingOverlayWindow
     weak var previousKeyWindow: UIWindow?
 
+    /// True while the hide animation runs. The overlay is still visible during that time.
+    var isHiding = false
+
     /// Initialize an overlay for the provided window scene
     /// - Parameter windowScene: The scene the overlay is displayed in.
     ///   When nil, the overlay attaches to the active window scene when it is shown.
@@ -63,17 +66,25 @@ public final class RecordingOverlay {
     /// - Parameter animated: Should the overlay appear with an animation?
     @discardableResult
     public func show(animated: Bool = true) -> RecordingOverlay {
+        let isAppearing = overlay.isHidden || isHiding
+        // When interrupting a hide animation, grow the border back from where it is
+        let currentWidth = isHiding ? overlay.border.layer.presentation()?.borderWidth ?? 0 : 0
+        cancelHiding()
+
         attachToSceneIfNeeded()
         overlay.update()
         autoRetainer = self
-        guard animated, overlay.isHidden else {
-            overlay.isHidden = false
-            return self
-        }
+
         CATransaction.begin()
         overlay.isHidden = false
-        overlay.border.layer.add(animation(showing: true), forKey: "apparition")
+        if animated && isAppearing {
+            overlay.border.layer.add(animation(from: currentWidth, to: length * 2), forKey: "apparition")
+        }
         CATransaction.commit()
+
+        if !overlay.areInteractionsEnabled {
+            makeOverlayKey()
+        }
         return self
     }
 
@@ -84,13 +95,21 @@ public final class RecordingOverlay {
             didHide()
             return
         }
+        guard !isHiding else {
+            return
+        }
 
+        isHiding = true
         CATransaction.begin()
         CATransaction.setCompletionBlock({ [weak self] in
-            self?.didHide()
+            // show() may have been called while the animation was running
+            guard let self = self, self.isHiding else {
+                return
+            }
+            self.didHide()
         })
         overlay.border.layer.borderWidth = 0 // Make it 0 border for it stays hidden at the end
-        overlay.border.layer.add(animation(showing: false), forKey: "disparition")
+        overlay.border.layer.add(animation(from: length * 2, to: 0), forKey: "disparition")
         CATransaction.commit()
     }
 
@@ -124,37 +143,31 @@ public final class RecordingOverlay {
         }
     }
 
-    /// Are the all interactions underneaf the layer enabled?
-    /// If returning true, some views may still have interactions enabled depending on the whitelist.
+    /// Are all the interactions underneath the layer enabled?
+    /// If returning false, some views may still have interactions enabled depending on the whitelist.
     public var areInteractionsEnabled: Bool {
         return overlay.areInteractionsEnabled
     }
 
-    /// Forbid any interaction to go threw the recording layer.
-    /// Please note that the whitelisted views list will be overriden
+    /// Forbid any interaction to go through the recording layer.
+    /// Please note that the whitelisted views list will be overridden.
+    /// When the overlay is hidden, this takes effect the next time it is shown.
     /// - Parameter view: a whitelisted view that will receive events
-    public func disableInteractions(exceptFor view: UIView? = nil) {
+    public func disableInteractions(exceptFor view: UIView?) {
         disableInteractions(exceptFor: [view].compactMap { $0 })
     }
 
-    /// Forbid any interaction to go threw the recording layer.
-    /// Please note that the whitelisted views list will be overriden
-    /// - Parameter views: whitelisted views that will receive events
+    /// Forbid any interaction to go through the recording layer.
+    /// Please note that the whitelisted views list will be overridden.
+    /// When the overlay is hidden, this takes effect the next time it is shown.
+    /// - Parameter views: whitelisted views that will receive events. They are not retained.
     public func disableInteractions(exceptFor views: [UIView] = []) {
         overlay.interactableViews = views
         overlay.areInteractionsEnabled = false
-
-        attachToSceneIfNeeded()
-        guard let keyWindow = overlay.windowScene?.keyWindow else {
-            return
-        }
-        if keyWindow !== overlay {
-            previousKeyWindow = keyWindow
-        }
-        overlay.makeKey()
+        makeOverlayKey()
     }
 
-    /// Will re-allow the interactions to go threw the recording layer.
+    /// Will re-allow the interactions to go through the recording layer.
     /// This will not erase the whitelisted views list
     public func enableInteractions() {
         overlay.areInteractionsEnabled = true
@@ -165,12 +178,29 @@ public final class RecordingOverlay {
 // MARK: Private helpers
 
 extension RecordingOverlay {
-    func animation(showing: Bool) -> CAAnimation {
+    func animation(from: CGFloat, to: CGFloat) -> CAAnimation {
         let animation = CABasicAnimation(keyPath: "borderWidth")
-        animation.timingFunction = .init(name: showing ? .easeOut : .easeIn)
-        animation.fromValue = showing ? 0 : length * 2
-        animation.toValue = showing ? length * 2 : 0
+        animation.timingFunction = .init(name: to > from ? .easeOut : .easeIn)
+        animation.fromValue = from
+        animation.toValue = to
         return animation
+    }
+
+    /// Stops a running hide animation, if any, and keeps the overlay shown
+    func cancelHiding() {
+        isHiding = false
+        overlay.border.layer.removeAnimation(forKey: "disparition")
+    }
+
+    /// Makes the overlay the key window, so it captures the interactions. Only when it's visible.
+    func makeOverlayKey() {
+        guard !overlay.isHidden, let keyWindow = overlay.windowScene?.keyWindow else {
+            return
+        }
+        if keyWindow !== overlay {
+            previousKeyWindow = keyWindow
+        }
+        overlay.makeKey()
     }
 
     func attachToSceneIfNeeded() {
@@ -187,6 +217,7 @@ extension RecordingOverlay {
     }
 
     func didHide() {
+        cancelHiding()
         restoreKeyWindow()
         overlay.isHidden = true
         autoRetainer = nil
@@ -228,7 +259,17 @@ final class RecordingOverlayWindow: UIWindow {
     }
 
     var areInteractionsEnabled: Bool = true
-    var interactableViews: [UIView] = []
+
+    /// Views that still receive the events when interactions are disabled. They are not retained.
+    var interactableViews: [UIView] {
+        get {
+            return weakInteractableViews.compactMap { $0.view }
+        }
+        set {
+            weakInteractableViews = newValue.map { WeakView(view: $0) }
+        }
+    }
+    private var weakInteractableViews: [WeakView] = []
 
     /// Observes the scene geometry: UIKit rotates the window with the scene, but doesn't resize it.
     var geometryObservation: NSKeyValueObservation?
@@ -265,9 +306,10 @@ final class RecordingOverlayWindow: UIWindow {
 
     func initialize() {
         backgroundColor = .clear
+        // Above the app windows, so the border isn't covered by a window shown later
+        windowLevel = UIWindow.Level(rawValue: UIWindow.Level.normal.rawValue + 1)
         border.isUserInteractionEnabled = false
         addSubview(border)
-        createAnimation()
         observeSceneGeometry()
         update()
     }
@@ -293,13 +335,20 @@ final class RecordingOverlayWindow: UIWindow {
         }
     }
 
-    func createAnimation() {
-        let animation = CAKeyframeAnimation(keyPath: "opacity")
-        animation.values = [1, 0.7, 0.5, 1]
-        animation.duration = 2
-        animation.repeatCount = .greatestFiniteMagnitude
-        animation.isRemovedOnCompletion = false
-        border.layer.add(animation, forKey: "breathe")
+    /// Adds or removes the "breathe" animation.
+    /// Pausing the whole layer instead would also freeze the show and hide animations.
+    func updateBreathing() {
+        let isBreathing = border.layer.animation(forKey: "breathe") != nil
+        if isAnimated && !isBreathing {
+            let animation = CAKeyframeAnimation(keyPath: "opacity")
+            animation.values = [1, 0.7, 0.5, 1]
+            animation.duration = 2
+            animation.repeatCount = .greatestFiniteMagnitude
+            animation.isRemovedOnCompletion = false
+            border.layer.add(animation, forKey: "breathe")
+        } else if !isAnimated && isBreathing {
+            border.layer.removeAnimation(forKey: "breathe")
+        }
     }
 
     @objc func update() {
@@ -314,12 +363,7 @@ final class RecordingOverlayWindow: UIWindow {
         border.layer.borderWidth = length * 2
         border.layer.borderColor = color.cgColor
 
-        if isAnimated {
-            border.layer.speed = 1
-        } else {
-            border.layer.speed = 0
-            border.layer.timeOffset = 0
-        }
+        updateBreathing()
     }
 
     func layoutBorder() {
@@ -331,6 +375,12 @@ final class RecordingOverlayWindow: UIWindow {
 
     #if os(iOS)
     func adaptCorners() {
+        // The device corners only matter when the scene covers the whole screen.
+        // Not the case in Split View, Slide Over, or Stage Manager.
+        guard coversWholeScreen else {
+            border.layer.cornerRadius = 0
+            return
+        }
         let insets = safeAreaInsets
         // Devices with rounded screen corners have a home indicator, hence a bottom inset in any orientation
         guard insets.bottom > 0 else {
@@ -345,6 +395,15 @@ final class RecordingOverlayWindow: UIWindow {
             radius += 4
         }
         border.layer.cornerRadius = radius
+    }
+
+    var coversWholeScreen: Bool {
+        guard let windowScene = windowScene else {
+            return true
+        }
+        let size = windowScene.coordinateSpace.bounds.size
+        let screenSize = windowScene.screen.bounds.size
+        return size == screenSize || size == CGSize(width: screenSize.height, height: screenSize.width)
     }
     #endif
 
@@ -392,4 +451,9 @@ final class RecordingOverlayWindow: UIWindow {
 
         return super.point(inside: point, with: event)
     }
+}
+
+/// Holds a view without retaining it
+struct WeakView {
+    weak var view: UIView?
 }
