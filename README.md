@@ -20,14 +20,14 @@ Adds a UIWindow containing a border layer of the color of your choice. Perfect t
 ### Requirements
 
 - iOS ≥ 15 or tvOS ≥ 15
-- Xcode ≥ 13
+- Xcode ≥ 16
 
 ### Installation
 
 Add this repository to your project as a Swift package:
 
 ```
-.package(url: "https://github.com/Dean151/RecordingOverlay.git", from: "0.3.2")
+.package(url: "https://github.com/Dean151/RecordingOverlay.git", from: "0.4.0")
 ```
 
 ### Usage
@@ -66,7 +66,10 @@ func viewDidAppear(_ animated: Bool) {
     overlay.length = 10
     
     // You may also want to disable the default "breathing" animation
-    overlay.isAnimated = false
+    overlay.isBreathing = false
+    
+    // The border follows the screen corners. When the automatic radius doesn't match a device, you can set it
+    overlay.cornerRadius = 55
     
     // Then show it on the screen
     overlay.show(animated: animated)
@@ -79,7 +82,8 @@ func viewDidDisappear(_ animated: Bool) {
     super.viewDidDisappear(animated)
     
     self.overlay?.hide(animated: animated)
-    // overlay is now nil since it's not retained anymore.
+    // overlay becomes nil once the hide animation ends, since it's not retained anymore.
+    // Use `isVisible` to know whether it's still on screen.
 }
 ```
 

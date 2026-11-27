@@ -61,16 +61,17 @@ final class RecordingOverlayTests: XCTestCase {
         weakOverlay = RecordingOverlay.show(animated: false)
         weakOverlay?.hide()
         XCTAssertNotNil(weakOverlay, "The overlay should stay alive while the hide animation runs")
-        waitForAnimations()
+        XCTAssertEqual(weakOverlay?.isVisible, false)
+        waitUntil { weakOverlay == nil }
         XCTAssertNil(weakOverlay)
     }
 
     func testAnimatedHideWithoutBreathing() {
         let overlay = RecordingOverlay()
-        overlay.isAnimated = false
+        overlay.isBreathing = false
         overlay.show()
         overlay.hide()
-        waitForAnimations()
+        waitUntil { overlay.overlay.isHidden }
         XCTAssertTrue(overlay.overlay.isHidden)
         XCTAssertNil(overlay.autoRetainer)
     }
@@ -79,11 +80,42 @@ final class RecordingOverlayTests: XCTestCase {
         let overlay = RecordingOverlay.show(animated: false)
         overlay.hide()
         overlay.show()
-        waitForAnimations()
-        XCTAssertFalse(overlay.overlay.isHidden)
+        // Outlast the interrupted hide animation (0.25s), which must not hide the overlay
+        spinRunLoop(for: 0.5)
+        XCTAssertTrue(overlay.isVisible)
         XCTAssertNotNil(overlay.autoRetainer)
         XCTAssertEqual(overlay.overlay.border.layer.borderWidth, overlay.length * 2)
         overlay.hide(animated: false)
+    }
+
+    func testHideShowHide() {
+        let overlay = RecordingOverlay.show(animated: false)
+        overlay.hide()
+        overlay.show()
+        overlay.hide()
+        // The interrupted hide animation still calls its completion block. It must not end the second one.
+        spinRunLoop(for: 0.05)
+        XCTAssertFalse(overlay.overlay.isHidden, "The second hide animation should still be running")
+        waitUntil { overlay.overlay.isHidden }
+        XCTAssertNil(overlay.autoRetainer)
+    }
+
+    func testIsVisible() {
+        let overlay = RecordingOverlay()
+        XCTAssertFalse(overlay.isVisible)
+        overlay.show(animated: false)
+        XCTAssertTrue(overlay.isVisible)
+        overlay.hide(animated: false)
+        XCTAssertFalse(overlay.isVisible)
+    }
+
+    func testCornerRadiusOverride() {
+        let overlay = RecordingOverlay()
+        overlay.length = 5
+        overlay.cornerRadius = 40
+        XCTAssertEqual(overlay.overlay.border.layer.cornerRadius, 45, "The border overflows the screen by its length")
+        overlay.cornerRadius = 0
+        XCTAssertEqual(overlay.overlay.border.layer.cornerRadius, 0)
     }
 
     func testBreathingAnimation() {
@@ -91,11 +123,11 @@ final class RecordingOverlayTests: XCTestCase {
         let layer = overlay.overlay.border.layer
         XCTAssertNotNil(layer.animation(forKey: "breathe"))
 
-        overlay.isAnimated = false
+        overlay.isBreathing = false
         XCTAssertNil(layer.animation(forKey: "breathe"))
         XCTAssertEqual(layer.speed, 1, "The show and hide animations must keep running")
 
-        overlay.isAnimated = true
+        overlay.isBreathing = true
         XCTAssertNotNil(layer.animation(forKey: "breathe"))
     }
 
@@ -123,16 +155,55 @@ final class RecordingOverlayTests: XCTestCase {
         XCTAssertTrue(overlay.areInteractionsEnabled)
     }
 
+    func testInteractableViewHitTesting() {
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 300, height: 300))
+        let container = UIView(frame: window.bounds)
+        let button = UIButton(frame: CGRect(x: 0, y: 0, width: 100, height: 100))
+        container.addSubview(button)
+        window.addSubview(container)
+        window.isHidden = false
+        defer { window.isHidden = true }
+
+        let overlay = RecordingOverlay()
+        overlay.overlay.frame = window.frame
+        overlay.overlay.isHidden = false
+        defer { overlay.overlay.isHidden = true }
+        overlay.disableInteractions(exceptFor: button)
+        let point = CGPoint(x: 50, y: 50)
+        XCTAssertIdentical(overlay.overlay.hitTest(point, with: nil), button)
+
+        // A hidden ancestor makes the button unreachable
+        container.isHidden = true
+        XCTAssertIdentical(overlay.overlay.hitTest(point, with: nil), overlay.overlay)
+        container.isHidden = false
+
+        // So does a view covering it
+        let cover = UIView(frame: window.bounds)
+        window.addSubview(cover)
+        XCTAssertIdentical(overlay.overlay.hitTest(point, with: nil), overlay.overlay)
+        cover.removeFromSuperview()
+
+        // Outside of the button, the overlay catches the event
+        XCTAssertIdentical(overlay.overlay.hitTest(CGPoint(x: 200, y: 200), with: nil), overlay.overlay)
+    }
+
     func testWindowLevel() {
         XCTAssertGreaterThan(RecordingOverlay().overlay.windowLevel, .normal)
     }
 
-    /// Waits longer than the default Core Animation duration (0.25s)
-    private func waitForAnimations() {
-        let expectation = expectation(description: "Animations finished")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-            expectation.fulfill()
+    /// Runs the main run loop until the condition is met, failing after the timeout
+    private func waitUntil(timeout: TimeInterval = 5, file: StaticString = #filePath, line: UInt = #line, _ condition: () -> Bool) {
+        let deadline = Date(timeIntervalSinceNow: timeout)
+        while !condition() {
+            guard Date() < deadline else {
+                XCTFail("Condition not met after \(timeout)s", file: file, line: line)
+                return
+            }
+            spinRunLoop(for: 0.01)
         }
-        wait(for: [expectation], timeout: 2)
+    }
+
+    private func spinRunLoop(for duration: TimeInterval) {
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: duration))
     }
 }

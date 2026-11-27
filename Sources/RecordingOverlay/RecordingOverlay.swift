@@ -36,6 +36,9 @@ public final class RecordingOverlay {
     /// True while the hide animation runs. The overlay is still visible during that time.
     var isHiding = false
 
+    /// Identifies the latest hide animation, so the completion of an interrupted one is ignored.
+    var hideGeneration = 0
+
     /// Initialize an overlay for the provided window scene
     /// - Parameter windowScene: The scene the overlay is displayed in.
     ///   When nil, the overlay attaches to the active window scene when it is shown.
@@ -101,12 +104,15 @@ public final class RecordingOverlay {
         }
 
         isHiding = true
+        hideGeneration += 1
+        let generation = hideGeneration
         CATransaction.begin()
         CATransaction.setCompletionBlock({ [weak self] in
             // Core Animation calls the completion block on the main thread
             MainActor.assumeIsolated {
-                // show() may have been called while the animation was running
-                guard let self = self, self.isHiding else {
+                // show() may have interrupted this animation, and hide() may have started another one since.
+                // An interrupted animation still calls its completion block.
+                guard let self = self, self.isHiding, self.hideGeneration == generation else {
                     return
                 }
                 self.didHide()
@@ -137,13 +143,42 @@ public final class RecordingOverlay {
         }
     }
 
-    /// The animated state of the overlay
-    public var isAnimated: Bool {
+    /// Is the overlay on screen? False once a hide animation has started.
+    public var isVisible: Bool {
+        return !overlay.isHidden && !isHiding
+    }
+
+    /// Should the overlay "breathe", by slowly pulsing its opacity?
+    /// This doesn't affect the show and hide animations.
+    public var isBreathing: Bool {
         get {
-            return overlay.isAnimated
+            return overlay.isBreathing
         }
         set {
-            overlay.isAnimated = newValue
+            overlay.isBreathing = newValue
+        }
+    }
+
+    /// The animated state of the overlay
+    @available(*, deprecated, renamed: "isBreathing")
+    public var isAnimated: Bool {
+        get {
+            return isBreathing
+        }
+        set {
+            isBreathing = newValue
+        }
+    }
+
+    /// The corner radius of the screen, that the border follows.
+    /// When nil, it's guessed from the device safe area on iOS, and is 0 on tvOS.
+    /// Set it if the automatic value doesn't match the device screen.
+    public var cornerRadius: CGFloat? {
+        get {
+            return overlay.cornerRadius
+        }
+        set {
+            overlay.cornerRadius = newValue
         }
     }
 
@@ -256,9 +291,16 @@ final class RecordingOverlayWindow: UIWindow {
         }
     }
 
-    var isAnimated: Bool = true {
+    var isBreathing: Bool = true {
         didSet {
             update()
+        }
+    }
+
+    /// Overrides the automatic screen corner radius
+    var cornerRadius: CGFloat? {
+        didSet {
+            layoutBorder()
         }
     }
 
@@ -313,6 +355,8 @@ final class RecordingOverlayWindow: UIWindow {
         // Above the app windows, so the border isn't covered by a window shown later
         windowLevel = UIWindow.Level(rawValue: UIWindow.Level.normal.rawValue + 1)
         border.isUserInteractionEnabled = false
+        // Screen corners are continuous curves, not circular arcs
+        border.layer.cornerCurve = .continuous
         addSubview(border)
         observeSceneGeometry()
         update()
@@ -345,15 +389,15 @@ final class RecordingOverlayWindow: UIWindow {
     /// Adds or removes the "breathe" animation.
     /// Pausing the whole layer instead would also freeze the show and hide animations.
     func updateBreathing() {
-        let isBreathing = border.layer.animation(forKey: "breathe") != nil
-        if isAnimated && !isBreathing {
+        let hasAnimation = border.layer.animation(forKey: "breathe") != nil
+        if isBreathing && !hasAnimation {
             let animation = CAKeyframeAnimation(keyPath: "opacity")
             animation.values = [1, 0.7, 0.5, 1]
             animation.duration = 2
             animation.repeatCount = .greatestFiniteMagnitude
             animation.isRemovedOnCompletion = false
             border.layer.add(animation, forKey: "breathe")
-        } else if !isAnimated && isBreathing {
+        } else if !isBreathing && hasAnimation {
             border.layer.removeAnimation(forKey: "breathe")
         }
     }
@@ -375,35 +419,40 @@ final class RecordingOverlayWindow: UIWindow {
 
     func layoutBorder() {
         border.frame = bounds.insetBy(dx: -length, dy: -length)
-        #if os(iOS) // ONLY do that on iOS, to prevent round corners on TVs
-        adaptCorners()
-        #endif
+        // The border view overflows the screen by `length`, so its corners must be
+        // `length` wider than the screen corners for the border to follow them.
+        let screenRadius = cornerRadius ?? automaticCornerRadius
+        border.layer.cornerRadius = screenRadius > 0 ? screenRadius + length : 0
     }
 
-    #if os(iOS)
-    func adaptCorners() {
+    /// An approximation of the screen corner radius. UIKit doesn't expose the real value.
+    var automaticCornerRadius: CGFloat {
+        #if os(iOS)
         // The device corners only matter when the scene covers the whole screen.
         // Not the case in Split View, Slide Over, or Stage Manager.
         guard coversWholeScreen else {
-            border.layer.cornerRadius = 0
-            return
+            return 0
         }
         let insets = safeAreaInsets
         // Devices with rounded screen corners have a home indicator, hence a bottom inset in any orientation
         guard insets.bottom > 0 else {
-            border.layer.cornerRadius = 0
-            return
+            return 0
         }
         // The notch, or the dynamic island, follows the orientation
         var radius = max(insets.top, insets.left, insets.right)
 
-        // EXCEPTION for iPhone XR that has weird corners comparing to the safeArea value
+        // EXCEPTION for iPhone XR and 11 that have weird corners comparing to the safeArea value
         if radius == 44 && traitCollection.displayScale == 2 && traitCollection.userInterfaceIdiom == .phone {
             radius += 4
         }
-        border.layer.cornerRadius = radius
+        return radius
+        #else
+        // No round corners on TVs
+        return 0
+        #endif
     }
 
+    #if os(iOS)
     var coversWholeScreen: Bool {
         guard let windowScene = windowScene else {
             return true
@@ -435,28 +484,36 @@ final class RecordingOverlayWindow: UIWindow {
         if areInteractionsEnabled {
             return nil
         }
-
-        for view in interactableViews {
-            if let test = view.hitTest(view.convert(point, from: self), with: event) {
-                return test
-            }
-        }
-
-        return super.hitTest(point, with: event)
+        return interactableView(at: point, with: event) ?? super.hitTest(point, with: event)
     }
 
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
         if areInteractionsEnabled {
             return false
         }
+        return interactableView(at: point, with: event) != nil || super.point(inside: point, with: event)
+    }
 
-        for view in interactableViews {
-            if view.point(inside: view.convert(point, from: self), with: event) {
-                return true
+    /// The view that would receive the event without the overlay, if it belongs to a whitelisted view.
+    /// Hit testing the whitelisted view's window, rather than the view itself, accounts for hidden
+    /// or non-interactive ancestors, and for views covering the whitelisted one.
+    func interactableView(at point: CGPoint, with event: UIEvent?) -> UIView? {
+        let views = interactableViews
+        var testedWindows: [UIWindow] = []
+        for view in views {
+            guard let window = view.window, window !== self, !window.isHidden,
+                  !testedWindows.contains(where: { $0 === window }) else {
+                continue
+            }
+            testedWindows.append(window)
+            guard let hit = window.hitTest(window.convert(point, from: self), with: event) else {
+                continue
+            }
+            if views.contains(where: { hit.isDescendant(of: $0) }) {
+                return hit
             }
         }
-
-        return super.point(inside: point, with: event)
+        return nil
     }
 }
 

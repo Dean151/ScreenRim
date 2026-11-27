@@ -59,8 +59,8 @@ class ViewController: UIViewController {
     }
 
     @IBAction func toggleAnimations() {
-        overlay.isAnimated.toggle()
-        toggleAnimationButton.setTitle(overlay.isAnimated ? "Disable animation" : "Enable animation", for: .normal)
+        overlay.isBreathing.toggle()
+        toggleAnimationButton.setTitle(overlay.isBreathing ? "Disable animation" : "Enable animation", for: .normal)
     }
 
     @IBAction func toggleInteractions() {
