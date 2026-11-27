@@ -23,6 +23,7 @@
 import XCTest
 @testable import RecordingOverlay
 
+@MainActor
 final class RecordingOverlayTests: XCTestCase {
 
     func testAutoretain() {

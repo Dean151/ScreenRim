@@ -26,6 +26,7 @@ import UIKit
 // MARK: Public interface of the API
 
 /// Interface exposing a few helpers to show an overlay quickly
+@MainActor
 public final class RecordingOverlay {
 
     var autoRetainer: RecordingOverlay?
@@ -102,11 +103,14 @@ public final class RecordingOverlay {
         isHiding = true
         CATransaction.begin()
         CATransaction.setCompletionBlock({ [weak self] in
-            // show() may have been called while the animation was running
-            guard let self = self, self.isHiding else {
-                return
+            // Core Animation calls the completion block on the main thread
+            MainActor.assumeIsolated {
+                // show() may have been called while the animation was running
+                guard let self = self, self.isHiding else {
+                    return
+                }
+                self.didHide()
             }
-            self.didHide()
         })
         overlay.border.layer.borderWidth = 0 // Make it 0 border for it stays hidden at the end
         overlay.border.layer.add(animation(from: length * 2, to: 0), forKey: "disparition")
@@ -318,7 +322,10 @@ final class RecordingOverlayWindow: UIWindow {
         geometryObservation = nil
         if #available(iOS 16.0, tvOS 16.0, *) {
             geometryObservation = windowScene?.observe(\.effectiveGeometry) { [weak self] _, _ in
-                self?.update()
+                // UIKit updates the scene geometry on the main thread
+                MainActor.assumeIsolated {
+                    self?.update()
+                }
             }
         } else {
             #if os(iOS)
