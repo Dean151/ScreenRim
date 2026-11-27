@@ -14,10 +14,6 @@
         <scene sceneID="tne-QT-ifu">
             <objects>
                 <viewController id="BYZ-38-t0r" customClass="ViewController" customModule="SampleTvOSApp" customModuleProvider="target" sceneMemberID="viewController">
-                    <layoutGuides>
-                        <viewControllerLayoutGuide type="top" id="y3c-jy-aDJ"/>
-                        <viewControllerLayoutGuide type="bottom" id="wfy-db-euE"/>
-                    </layoutGuides>
                     <view key="view" contentMode="scaleToFill" id="8bC-Xf-vdC">
                         <rect key="frame" x="0.0" y="0.0" width="1920" height="1080"/>
                         <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
@@ -71,9 +67,9 @@
                         <color key="backgroundColor" red="0.0" green="0.0" blue="0.0" alpha="0.0" colorSpace="custom" customColorSpace="sRGB"/>
                         <constraints>
                             <constraint firstItem="PlZ-ld-eoi" firstAttribute="leading" secondItem="wu6-TO-1qx" secondAttribute="leading" id="GNN-oz-1ia"/>
-                            <constraint firstItem="wfy-db-euE" firstAttribute="top" secondItem="PlZ-ld-eoi" secondAttribute="bottom" id="apv-KN-W10"/>
+                            <constraint firstItem="wu6-TO-1qx" firstAttribute="bottom" secondItem="PlZ-ld-eoi" secondAttribute="bottom" id="apv-KN-W10"/>
                             <constraint firstItem="wu6-TO-1qx" firstAttribute="trailing" secondItem="PlZ-ld-eoi" secondAttribute="trailing" id="gGh-9g-QjG"/>
-                            <constraint firstItem="PlZ-ld-eoi" firstAttribute="top" secondItem="y3c-jy-aDJ" secondAttribute="bottom" id="wPL-WH-XYy"/>
+                            <constraint firstItem="PlZ-ld-eoi" firstAttribute="top" secondItem="wu6-TO-1qx" secondAttribute="top" id="wPL-WH-XYy"/>
                         </constraints>
                         <viewLayoutGuide key="safeArea" id="wu6-TO-1qx"/>
                     </view>
@@ -86,11 +82,6 @@
                     </connections>
                 </viewController>
                 <placeholder placeholderIdentifier="IBFirstResponder" id="dkx-z0-nzr" sceneMemberID="firstResponder"/>
-                <stackView opaque="NO" contentMode="scaleToFill" id="c1U-p9-UVh">
-                    <rect key="frame" x="0.0" y="0.0" width="200" height="110"/>
-                    <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMaxY="YES"/>
-                    <viewLayoutGuide key="safeArea" id="H4u-MS-5fb"/>
-                </stackView>
             </objects>
         </scene>
     </scenes>
