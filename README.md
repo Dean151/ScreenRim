@@ -1,13 +1,11 @@
 # RecordingOverlay
 
-[![CocoaPods Compatible](https://img.shields.io/cocoapods/v/ImageUtility.svg?style=flat&label=CocoaPods&colorA=28a745&&colorB=4E4E4E)](https://cocoapods.org/pods/RecordingOverlay)
-[![Carthage compatible](https://img.shields.io/badge/Carthage-compatible-brightgreen.svg?style=flat&colorA=28a745&&colorB=4E4E4E)](https://github.com/Carthage/Carthage)
-[![License](https://img.shields.io/cocoapods/l/RecordingOverlay.svg?style=flat)](http://cocoapods.org/pods/RecordingOverlay)
-[![Platform](https://img.shields.io/cocoapods/p/RecordingOverlay.svg?style=flat)](http://cocoapods.org/pods/RecordingOverlay)
+[![](https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2FDean151%2FRecordingOverlay%2Fbadge%3Ftype%3Dswift-versions)](https://swiftpackageindex.com/Dean151/RecordingOverlay)
+[![](https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2FDean151%2FRecordingOverlay%2Fbadge%3Ftype%3Dplatforms)](https://swiftpackageindex.com/Dean151/RecordingOverlay)
 
 ![Overlay preview](https://github.com/Dean151/RecordingOverlay/blob/main/Screenshots/preview.png)
 
-Adds a UIWindow containing a border layer of the color of your choise. Perfect to show an active state, or a recording state.
+Adds a UIWindow containing a border layer of the color of your choice. Perfect to show an active state, or a recording state.
 
 ### Features
 
@@ -17,7 +15,7 @@ Adds a UIWindow containing a border layer of the color of your choise. Perfect t
 - Adapts perfectly with the bezels of the device if any
 - Animates in, out and "breathe"
 - Supports any borders width & colors
-- Allow to disable user interactions (and a whitelist of view still interactable)
+- Allows disabling user interactions (with a whitelist of views that stay interactable)
 
 ### Requirements
 
@@ -26,35 +24,19 @@ Adds a UIWindow containing a border layer of the color of your choise. Perfect t
 
 ### Installation
 
-#### Swift Package Manager
-
-Add this repository to your project as a Swift package.
-
-#### Cocoapods
-
-Specify in your Podfile:
+Add this repository to your project as a Swift package:
 
 ```
-target 'MyApp' do
-pod 'RecordingOverlay'
-end
-```
-
-#### Carthage
-
-Specify in your Cartfile
-
-```
-github "Dean151/RecordingOverlay"
+.package(url: "https://github.com/Dean151/RecordingOverlay.git", from: "0.3.2")
 ```
 
 ### Usage
 
-You can instanciate a basic overlay with a static helper
+You can instantiate a basic overlay with a static helper
 ```
 // Show an overlay for 3s
 let overlay = RecordingOverlay.show()
-DispatchQueue.main.asyncAfter(deadline: .now + 3) {
+DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
     overlay.hide()
 }
 ```
@@ -68,8 +50,8 @@ let overlay = RecordingOverlay(windowScene: view.window?.windowScene)
 
 Or you may want to set things up a bit more:
 ```
-// If you don't need to make your settings persistents after hiding,
-// Store it in a weak variable. The overlay will retain itself while beeing shown.
+// If you don't need your settings to persist after hiding,
+// Store it in a weak variable. The overlay will retain itself while being shown.
 weak var overlay: RecordingOverlay?
 
 func viewDidAppear(_ animated: Bool) {
@@ -109,10 +91,11 @@ overlay.disableInteractions(exceptFor: myViewInteractable)
 // Or multiple views. When called multiple times, only the last list of views will be taken into account
 overlay.disableInteractions(exceptFor: [view1, view2])
 
-// Either you hide the the overlay to make the user returning the control, or you can enable back the interactions
+// Hiding the overlay gives the control back to the user, or you can enable the interactions again.
+// The whitelisted views are not retained by the overlay.
 overlay.enableInteractions()
 ```
 
 ### An issue?
 
-Don't hesitate to fill an issue on Github, and/or contribute by forking and then propose changes via a Pull Request
+Don't hesitate to file an issue on Github, and/or contribute by forking and then propose changes via a Pull Request
