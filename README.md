@@ -5,7 +5,7 @@
 [![License](https://img.shields.io/cocoapods/l/RecordingOverlay.svg?style=flat)](http://cocoapods.org/pods/RecordingOverlay)
 [![Platform](https://img.shields.io/cocoapods/p/RecordingOverlay.svg?style=flat)](http://cocoapods.org/pods/RecordingOverlay)
 
-![Overlay preview](https://github.com/Dean151/RecordingOverlay/blob/master/Screenshots/preview.png)
+![Overlay preview](https://github.com/Dean151/RecordingOverlay/blob/main/Screenshots/preview.png)
 
 Adds a UIWindow containing a border layer of the color of your choise. Perfect to show an active state, or a recording state.
 
