@@ -63,7 +63,6 @@ class ViewController: UIViewController {
         toggleAnimationButton.setTitle(overlay.isAnimated ? "Disable animation" : "Enable animation", for: .normal)
     }
 
-    @available (iOS 9.0, *)
     @IBAction func toggleInteractions() {
         if overlay.areInteractionsEnabled {
             overlay.disableInteractions(exceptFor: toggleInterationsButton)

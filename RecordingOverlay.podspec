@@ -15,10 +15,10 @@ Pod::Spec.new do |spec|
   spec.author             = "Dean"
   spec.social_media_url   = "https://twitter.com/deanatoire"
 
-  spec.ios.deployment_target = "9.0"
-  spec.tvos.deployment_target = "9.0"
+  spec.ios.deployment_target = "15.0"
+  spec.tvos.deployment_target = "15.0"
 
-  spec.swift_version = '5.0'
+  spec.swift_version = '5.5'
 
   spec.source       = { :git => "https://github.com/Dean151/RecordingOverlay.git", :tag => "#{spec.version}" }
 

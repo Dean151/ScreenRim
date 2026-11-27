@@ -20,6 +20,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+
 import UIKit
 
 // MARK: Public interface of the API
@@ -28,27 +29,41 @@ import UIKit
 public final class RecordingOverlay {
 
     var autoRetainer: RecordingOverlay?
-    var overlay: RecordingOverlayWindow
-    weak var keyWindow: UIWindow?
+    let overlay: RecordingOverlayWindow
+    weak var previousKeyWindow: UIWindow?
 
-    /// Initialize an overlay for the provided screen
-    /// - Parameter screen: The screen for the overlay. Defaults to .main
-    public init(screen: UIScreen = .main) {
-        self.overlay = RecordingOverlayWindow(screen: screen)
+    /// Initialize an overlay for the provided window scene
+    /// - Parameter windowScene: The scene the overlay is displayed in.
+    ///   When nil, the overlay attaches to the active window scene when it is shown.
+    public init(windowScene: UIWindowScene? = nil) {
+        self.overlay = RecordingOverlayWindow(overlayScene: windowScene)
     }
 
-    /// Will initialiaze and show the overlay
-    /// - Parameter screen: The screen for the overlay. Defaults to .main
+    /// Will initialize and show the overlay
+    /// - Parameter windowScene: The scene the overlay is displayed in.
+    ///   When nil, the overlay attaches to the active window scene.
     /// - Parameter animated: Should the overlay appear with an animation?
     @discardableResult
-    public static func show(on screen: UIScreen = .main, animated: Bool = true) -> RecordingOverlay {
-        return RecordingOverlay().show()
+    public static func show(on windowScene: UIWindowScene? = nil, animated: Bool = true) -> RecordingOverlay {
+        return RecordingOverlay(windowScene: windowScene).show(animated: animated)
+    }
+
+    /// The window scene the overlay is displayed in.
+    /// Nil until the overlay is shown, unless a scene was provided at initialization.
+    public var windowScene: UIWindowScene? {
+        get {
+            return overlay.windowScene
+        }
+        set {
+            overlay.windowScene = newValue
+        }
     }
 
     /// Will show the overlay if not already shown
     /// - Parameter animated: Should the overlay appear with an animation?
     @discardableResult
     public func show(animated: Bool = true) -> RecordingOverlay {
+        attachToSceneIfNeeded()
         overlay.update()
         autoRetainer = self
         guard animated, overlay.isHidden else {
@@ -57,7 +72,7 @@ public final class RecordingOverlay {
         }
         CATransaction.begin()
         overlay.isHidden = false
-        overlay.layer.add(animation(showing: true), forKey: "apparition")
+        overlay.border.layer.add(animation(showing: true), forKey: "apparition")
         CATransaction.commit()
         return self
     }
@@ -66,17 +81,16 @@ public final class RecordingOverlay {
     /// - Parameter animated: Should the overlay disappear with an animation?
     public func hide(animated: Bool = true) {
         guard animated, !overlay.isHidden else {
-            overlay.isHidden = true
+            didHide()
             return
         }
 
         CATransaction.begin()
-        CATransaction.setCompletionBlock({[weak self] in
-            self?.overlay.isHidden = true
-            self?.autoRetainer = nil
+        CATransaction.setCompletionBlock({ [weak self] in
+            self?.didHide()
         })
-        overlay.layer.borderWidth = 0 // Make it 0 border for it stays hidden at the end
-        overlay.layer.add(animation(showing: false), forKey: "disparition")
+        overlay.border.layer.borderWidth = 0 // Make it 0 border for it stays hidden at the end
+        overlay.border.layer.add(animation(showing: false), forKey: "disparition")
         CATransaction.commit()
     }
 
@@ -112,7 +126,6 @@ public final class RecordingOverlay {
 
     /// Are the all interactions underneaf the layer enabled?
     /// If returning true, some views may still have interactions enabled depending on the whitelist.
-    @available (iOS 9.0, *)
     public var areInteractionsEnabled: Bool {
         return overlay.areInteractionsEnabled
     }
@@ -120,7 +133,6 @@ public final class RecordingOverlay {
     /// Forbid any interaction to go threw the recording layer.
     /// Please note that the whitelisted views list will be overriden
     /// - Parameter view: a whitelisted view that will receive events
-    @available (iOS 9.0, *)
     public func disableInteractions(exceptFor view: UIView? = nil) {
         disableInteractions(exceptFor: [view].compactMap { $0 })
     }
@@ -128,22 +140,25 @@ public final class RecordingOverlay {
     /// Forbid any interaction to go threw the recording layer.
     /// Please note that the whitelisted views list will be overriden
     /// - Parameter views: whitelisted views that will receive events
-    @available (iOS 9.0, *)
     public func disableInteractions(exceptFor views: [UIView] = []) {
         overlay.interactableViews = views
         overlay.areInteractionsEnabled = false
 
-        keyWindow = UIApplication.shared.keyWindow
-        if keyWindow != nil {
-            overlay.makeKey()
+        attachToSceneIfNeeded()
+        guard let keyWindow = overlay.windowScene?.keyWindow else {
+            return
         }
+        if keyWindow !== overlay {
+            previousKeyWindow = keyWindow
+        }
+        overlay.makeKey()
     }
 
     /// Will re-allow the interactions to go threw the recording layer.
     /// This will not erase the whitelisted views list
     public func enableInteractions() {
         overlay.areInteractionsEnabled = true
-        keyWindow?.makeKey()
+        restoreKeyWindow()
     }
 }
 
@@ -157,12 +172,43 @@ extension RecordingOverlay {
         animation.toValue = showing ? length * 2 : 0
         return animation
     }
+
+    func attachToSceneIfNeeded() {
+        if overlay.windowScene == nil {
+            overlay.windowScene = RecordingOverlay.activeWindowScene()
+        }
+    }
+
+    func restoreKeyWindow() {
+        if overlay.isKeyWindow {
+            previousKeyWindow?.makeKey()
+        }
+        previousKeyWindow = nil
+    }
+
+    func didHide() {
+        restoreKeyWindow()
+        overlay.isHidden = true
+        autoRetainer = nil
+    }
+
+    /// The scene the user is most likely looking at.
+    static func activeWindowScene() -> UIWindowScene? {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        return scenes.first { $0.activationState == .foregroundActive }
+            ?? scenes.first { $0.activationState == .foregroundInactive }
+            ?? scenes.first
+    }
 }
 
 // MARK: Private subclass of UIWindow
 
 final class RecordingOverlayWindow: UIWindow {
-    
+
+    /// The view drawing the border. It overflows the window by `length` on every side,
+    /// so only half of its border is visible on screen.
+    let border = UIView()
+
     var length: CGFloat = 6 {
         didSet {
             update()
@@ -184,9 +230,20 @@ final class RecordingOverlayWindow: UIWindow {
     var areInteractionsEnabled: Bool = true
     var interactableViews: [UIView] = []
 
-    convenience init(screen: UIScreen) {
-        self.init(frame: RecordingOverlay.frame(for: screen))
-        self.screen = screen
+    /// Observes the scene geometry: UIKit rotates the window with the scene, but doesn't resize it.
+    var geometryObservation: NSKeyValueObservation?
+
+    convenience init(overlayScene windowScene: UIWindowScene?) {
+        if let windowScene = windowScene {
+            self.init(windowScene: windowScene)
+        } else {
+            self.init(frame: .zero)
+        }
+    }
+
+    override init(windowScene: UIWindowScene) {
+        super.init(windowScene: windowScene)
+        initialize()
     }
 
     override init(frame: CGRect) {
@@ -199,32 +256,40 @@ final class RecordingOverlayWindow: UIWindow {
         initialize()
     }
 
-    // TODO: add session init override for iOS 13 support
+    override var windowScene: UIWindowScene? {
+        didSet {
+            observeSceneGeometry()
+            update()
+        }
+    }
 
     func initialize() {
-        #if !os(tvOS)
-        NotificationCenter.default.addObserver(self, selector: #selector(self.update), name: UIApplication.didChangeStatusBarOrientationNotification, object: nil)
-        #endif
-
+        backgroundColor = .clear
+        border.isUserInteractionEnabled = false
+        addSubview(border)
         createAnimation()
-        #if os(iOS) // ONLY do that on iOS, to prevent round corners on TVs
-        if #available(iOS 11.0, *) {
-            adaptCorners()
-        }
-        #endif
+        observeSceneGeometry()
         update()
     }
 
-    @available (iOS 11.0, *)
-    @available (tvOS 11.0, *)
-    func adaptCorners() {
-        if safeAreaInsets.bottom > 0 {
-            layer.cornerRadius = safeAreaInsets.top
-
-            // EXCEPTION for iPhone XR that has weird corners comparing to the safeArea value
-            if safeAreaInsets.top == 44 && safeAreaInsets.bottom == 34 && UIScreen.main.scale == 2 {
-                layer.cornerRadius += 4
+    func observeSceneGeometry() {
+        geometryObservation = nil
+        if #available(iOS 16.0, tvOS 16.0, *) {
+            geometryObservation = windowScene?.observe(\.effectiveGeometry) { [weak self] _, _ in
+                self?.update()
             }
+        } else {
+            #if os(iOS)
+            NotificationCenter.default.removeObserver(self, name: UIDevice.orientationDidChangeNotification, object: nil)
+            NotificationCenter.default.addObserver(self, selector: #selector(sceneGeometryMayHaveChanged), name: UIDevice.orientationDidChangeNotification, object: nil)
+            #endif
+        }
+    }
+
+    @objc func sceneGeometryMayHaveChanged() {
+        // The scene finishes its rotation after the device orientation notification
+        DispatchQueue.main.async { [weak self] in
+            self?.update()
         }
     }
 
@@ -234,30 +299,63 @@ final class RecordingOverlayWindow: UIWindow {
         animation.duration = 2
         animation.repeatCount = .greatestFiniteMagnitude
         animation.isRemovedOnCompletion = false
-        layer.add(animation, forKey: "breathe")
+        border.layer.add(animation, forKey: "breathe")
     }
 
     @objc func update() {
-        #if !os(tvOS)
-        if RecordingOverlay.willAutorotate {
-            transform = .init(rotationAngle: RecordingOverlay.rotationAngle(for: UIApplication.shared.statusBarOrientation))
+        // Cover the whole scene. UIKit keeps the window in the scene's coordinate space,
+        // so it follows interface rotations and resizes on its own.
+        let sceneBounds = windowScene?.coordinateSpace.bounds ?? screen.bounds
+        if frame != sceneBounds {
+            frame = sceneBounds
         }
-        #endif
+        layoutBorder()
 
-        // Change the length
-        frame = RecordingOverlay.frame(for: screen, with: length)
-        layer.borderWidth = length * 2
+        border.layer.borderWidth = length * 2
+        border.layer.borderColor = color.cgColor
 
-        // Border color
-        layer.borderColor = color.cgColor
-
-        // And animations
         if isAnimated {
-            layer.speed = 1
+            border.layer.speed = 1
         } else {
-            layer.speed = 0
-            layer.timeOffset = 0
+            border.layer.speed = 0
+            border.layer.timeOffset = 0
         }
+    }
+
+    func layoutBorder() {
+        border.frame = bounds.insetBy(dx: -length, dy: -length)
+        #if os(iOS) // ONLY do that on iOS, to prevent round corners on TVs
+        adaptCorners()
+        #endif
+    }
+
+    #if os(iOS)
+    func adaptCorners() {
+        let insets = safeAreaInsets
+        // Devices with rounded screen corners have a home indicator, hence a bottom inset in any orientation
+        guard insets.bottom > 0 else {
+            border.layer.cornerRadius = 0
+            return
+        }
+        // The notch, or the dynamic island, follows the orientation
+        var radius = max(insets.top, insets.left, insets.right)
+
+        // EXCEPTION for iPhone XR that has weird corners comparing to the safeArea value
+        if radius == 44 && traitCollection.displayScale == 2 && traitCollection.userInterfaceIdiom == .phone {
+            radius += 4
+        }
+        border.layer.cornerRadius = radius
+    }
+    #endif
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        layoutBorder()
+    }
+
+    override func safeAreaInsetsDidChange() {
+        super.safeAreaInsetsDidChange()
+        layoutBorder()
     }
 
     override var isOpaque: Bool {
@@ -273,7 +371,7 @@ final class RecordingOverlayWindow: UIWindow {
         }
 
         for view in interactableViews {
-            if let test = view.hitTest(view.convert(point, from: screen.fixedCoordinateSpace), with: event) {
+            if let test = view.hitTest(view.convert(point, from: self), with: event) {
                 return test
             }
         }
@@ -287,73 +385,11 @@ final class RecordingOverlayWindow: UIWindow {
         }
 
         for view in interactableViews {
-            if view.point(inside: view.convert(point, from: screen.fixedCoordinateSpace), with: event) {
+            if view.point(inside: view.convert(point, from: self), with: event) {
                 return true
             }
         }
 
         return super.point(inside: point, with: event)
     }
-}
-
-// MARK: - Static helpers
-
-extension RecordingOverlay {
-
-    static func frame(for screen: UIScreen, with length: CGFloat = 6) -> CGRect {
-        #if os(tvOS)
-        let size = screen.bounds.size
-        #else
-        let size = CGSize(
-            width: willAutorotate ? screen.bounds.width : screen.nativeBounds.width / screen.scale,
-            height: willAutorotate ? screen.bounds.height : screen.nativeBounds.height / screen.scale
-        )
-        #endif
-
-        return CGRect(
-            x: -length,
-            y: -length,
-            // NativeBounds is not orientation dependant, so it's a great start
-            width: size.width + length * 2,
-            height: size.height + length * 2
-        )
-    }
-
-    #if !os(tvOS)
-    static var willAutorotate: Bool {
-        // When it's an iPad with Storyboard, all orientations enabled, and not requiring fullscreen
-        // The UIWindow will rotate on it's own.
-        // We need to detect that to make sure it will have a correct window
-        guard UIDevice.current.userInterfaceIdiom == .pad else {
-            return false
-        }
-
-        let window = UIApplication.shared.delegate?.window ?? nil
-        guard UIApplication.shared.supportedInterfaceOrientations(for: window) == .all else {
-            return false
-        }
-
-        let info = Bundle.main.infoDictionary ?? [:]
-        guard info["UIRequiresFullScreen"] as? Bool != true else {
-            return false
-        }
-        guard info["UILaunchStoryboardName"] != nil else {
-            return false
-        }
-        return true
-    }
-
-    static func rotationAngle(for orientation: UIInterfaceOrientation) -> CGFloat {
-        switch orientation {
-        case .portraitUpsideDown:
-            return .pi
-        case .landscapeLeft:
-            return .pi / 2
-        case .landscapeRight:
-            return -.pi / 2
-        default:
-            return 0
-        }
-    }
-    #endif
 }

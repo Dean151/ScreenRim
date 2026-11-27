@@ -27,7 +27,7 @@ final class RecordingOverlayTests: XCTestCase {
 
     func testAutoretain() {
         weak var weakOverlay: RecordingOverlay? = RecordingOverlay()
-        XCTAssertNil(willBeNil)
+        XCTAssertNil(weakOverlay)
 
         var overlay: RecordingOverlay? = RecordingOverlay()
         weakOverlay = overlay
@@ -36,7 +36,7 @@ final class RecordingOverlayTests: XCTestCase {
         overlay = nil
         XCTAssertNotNil(weakOverlay)
 
-        weakOverlay?.hide()
+        weakOverlay?.hide(animated: false)
         XCTAssertNil(weakOverlay)
     }
 

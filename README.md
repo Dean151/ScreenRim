@@ -11,7 +11,8 @@ Adds a UIWindow containing a border layer of the color of your choise. Perfect t
 
 ### Features
 
-- iOS 9 & tvOS 9 compatible
+- iOS 15 & tvOS 15 compatible
+- Works with the UIScene life cycle
 - Add a border layer on the screen
 - Adapts perfectly with the bezels of the device if any
 - Animates in, out and "breathe"
@@ -20,15 +21,14 @@ Adds a UIWindow containing a border layer of the color of your choise. Perfect t
 
 ### Requirements
 
-- iOS ≥ 9 or tvOS ≥ 9
-- Xcode ≥ 10.2
-- Xcode ≥ 11 for Swift Package Manager integration
+- iOS ≥ 15 or tvOS ≥ 15
+- Xcode ≥ 13
 
 ### Installation
 
 #### Swift Package Manager
 
-Only with Xcode 11+, add this repository to you project as a swift package.
+Add this repository to your project as a Swift package.
 
 #### Cocoapods
 
@@ -57,6 +57,13 @@ let overlay = RecordingOverlay.show()
 DispatchQueue.main.asyncAfter(deadline: .now + 3) {
     overlay.hide()
 }
+```
+
+The overlay is displayed in the active window scene. When your app has several scenes, you can provide the one to use:
+```
+let overlay = RecordingOverlay.show(on: view.window?.windowScene)
+// or
+let overlay = RecordingOverlay(windowScene: view.window?.windowScene)
 ```
 
 Or you may want to set things up a bit more:
