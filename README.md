@@ -12,7 +12,8 @@ Adds a UIWindow containing a border layer of the color of your choice. Perfect t
 - iOS 15 & tvOS 15 compatible
 - Works with the UIScene life cycle
 - Add a border layer on the screen
-- Adapts perfectly with the bezels of the device if any
+- Follows the rounded corners of the screen, including devices with uneven corners like the iPhone Duo
+- Follows the corners of the window when it isn't fullscreen, on iOS 26 and later
 - Animates in, out and "breathe"
 - Supports any borders width & colors
 - Allows disabling user interactions (with a whitelist of views that stay interactable)
@@ -68,7 +69,7 @@ func viewDidAppear(_ animated: Bool) {
     // You may also want to disable the default "breathing" animation
     overlay.isBreathing = false
     
-    // The border follows the screen corners. When the automatic radius doesn't match a device, you can set it
+    // The border follows the screen corners, or the window ones. When the automatic radius doesn't match, you can set it
     overlay.cornerRadius = 55
     
     // Then show it on the screen

@@ -170,9 +170,11 @@ public final class RecordingOverlay {
         }
     }
 
-    /// The corner radius of the screen, that the border follows.
-    /// When nil, it's guessed from the device safe area on iOS, and is 0 on tvOS.
-    /// Set it if the automatic value doesn't match the device screen.
+    /// The corner radius of the screen, or of the window, that the border follows.
+    /// When nil, it's automatic. On iOS 26 and later, UIKit provides the radius of each corner of the window,
+    /// that matches the screen corners when fullscreen, and the window corners otherwise.
+    /// Before iOS 26, it's looked up from the screen of the device when the scene covers the whole screen, and is 0 otherwise.
+    /// Set it if the automatic value doesn't match the device screen. It then applies to every corner.
     public var cornerRadius: CGFloat? {
         get {
             return overlay.cornerRadius
@@ -279,6 +281,10 @@ final class RecordingOverlayWindow: UIWindow {
     /// so only half of its border is visible on screen.
     let border = UIView()
 
+    /// An invisible view covering the window, whose corners are concentric with the window ones.
+    /// UIKit gives it the radius of each window corner, starting with iOS 26.
+    let cornersProbe = UIView()
+
     var length: CGFloat = 6 {
         didSet {
             update()
@@ -357,6 +363,11 @@ final class RecordingOverlayWindow: UIWindow {
         border.isUserInteractionEnabled = false
         // Screen corners are continuous curves, not circular arcs
         border.layer.cornerCurve = .continuous
+        cornersProbe.isUserInteractionEnabled = false
+        if #available(iOS 26.0, tvOS 26.0, *) {
+            cornersProbe.cornerConfiguration = .corners(radius: .containerConcentric())
+        }
+        addSubview(cornersProbe)
         addSubview(border)
         observeSceneGeometry()
         update()
@@ -418,34 +429,54 @@ final class RecordingOverlayWindow: UIWindow {
     }
 
     func layoutBorder() {
+        cornersProbe.frame = bounds
         border.frame = bounds.insetBy(dx: -length, dy: -length)
-        // The border view overflows the screen by `length`, so its corners must be
-        // `length` wider than the screen corners for the border to follow them.
-        let screenRadius = cornerRadius ?? automaticCornerRadius
-        border.layer.cornerRadius = screenRadius > 0 ? screenRadius + length : 0
+        // The border view overflows the window by `length`, so its corners must be
+        // `length` wider than the window corners for the border to follow them.
+        let radii = cornerRadius.map { CornerRadii(uniform: $0) } ?? automaticCornerRadii
+        let borderRadii = radii.map { $0 > 0 ? $0 + length : 0 }
+        if #available(iOS 26.0, tvOS 26.0, *) {
+            // Some screens, like the iPhone Duo one, have corners of different radii
+            border.cornerConfiguration = .corners(
+                topLeftRadius: .fixed(borderRadii.topLeft),
+                topRightRadius: .fixed(borderRadii.topRight),
+                bottomLeftRadius: .fixed(borderRadii.bottomLeft),
+                bottomRightRadius: .fixed(borderRadii.bottomRight)
+            )
+        } else {
+            border.layer.cornerRadius = borderRadii.maximum
+        }
     }
 
-    /// An approximation of the screen corner radius. UIKit doesn't expose the real value.
-    var automaticCornerRadius: CGFloat {
-        #if os(iOS)
-        // The device corners only matter when the scene covers the whole screen.
-        // Not the case in Split View, Slide Over, or Stage Manager.
-        guard coversWholeScreen else {
-            return 0
+    /// The radius of each corner of the window
+    var automaticCornerRadii: CornerRadii {
+        if #available(iOS 26.0, tvOS 26.0, *) {
+            // UIKit knows the window corners, whether the window is fullscreen or not.
+            // Called from `layoutSubviews`, UIKit lays the window out again when they change.
+            return CornerRadii(
+                topLeft: cornersProbe.effectiveRadius(corner: .topLeft),
+                topRight: cornersProbe.effectiveRadius(corner: .topRight),
+                bottomLeft: cornersProbe.effectiveRadius(corner: .bottomLeft),
+                bottomRight: cornersProbe.effectiveRadius(corner: .bottomRight)
+            )
         }
-        let insets = safeAreaInsets
-        // Devices with rounded screen corners have a home indicator, hence a bottom inset in any orientation
-        guard insets.bottom > 0 else {
-            return 0
-        }
-        // The notch, or the dynamic island, follows the orientation
-        var radius = max(insets.top, insets.left, insets.right)
+        return CornerRadii(uniform: legacyCornerRadius)
+    }
 
-        // EXCEPTION for iPhone XR and 11 that have weird corners comparing to the safeArea value
-        if radius == 44 && traitCollection.displayScale == 2 && traitCollection.userInterfaceIdiom == .phone {
-            radius += 4
+    /// The screen corner radius before iOS 26, where UIKit doesn't expose it
+    var legacyCornerRadius: CGFloat {
+        #if os(iOS)
+        // The window corners are unknown when the scene doesn't cover the whole screen.
+        // Like in Split View, Slide Over, or Stage Manager.
+        guard let screen = windowScene?.screen, coversWholeScreen else {
+            return 0
         }
-        return radius
+        // Devices with rounded screen corners have a home indicator, hence a bottom inset in any orientation
+        guard safeAreaInsets.bottom > 0 else {
+            return 0
+        }
+        return ScreenCorners.radius(nativeSize: screen.nativeBounds.size, modelIdentifier: ScreenCorners.modelIdentifier)
+            ?? ScreenCorners.estimatedRadius(safeAreaInsets: safeAreaInsets)
         #else
         // No round corners on TVs
         return 0
@@ -520,4 +551,103 @@ final class RecordingOverlayWindow: UIWindow {
 /// Holds a view without retaining it
 struct WeakView {
     weak var view: UIView?
+}
+
+/// The radius of each corner of a rectangle
+struct CornerRadii: Equatable {
+    var topLeft: CGFloat
+    var topRight: CGFloat
+    var bottomLeft: CGFloat
+    var bottomRight: CGFloat
+
+    init(topLeft: CGFloat, topRight: CGFloat, bottomLeft: CGFloat, bottomRight: CGFloat) {
+        self.topLeft = topLeft
+        self.topRight = topRight
+        self.bottomLeft = bottomLeft
+        self.bottomRight = bottomRight
+    }
+
+    init(uniform radius: CGFloat) {
+        self.init(topLeft: radius, topRight: radius, bottomLeft: radius, bottomRight: radius)
+    }
+
+    var maximum: CGFloat {
+        return max(topLeft, topRight, bottomLeft, bottomRight)
+    }
+
+    func map(_ transform: (CGFloat) -> CGFloat) -> CornerRadii {
+        return CornerRadii(topLeft: transform(topLeft), topRight: transform(topRight), bottomLeft: transform(bottomLeft), bottomRight: transform(bottomRight))
+    }
+}
+
+/// The screen corner radii of the devices running iOS 15 to 25, where UIKit doesn't expose them.
+/// Starting with iOS 26, UIKit provides them, including for newer devices.
+enum ScreenCorners {
+
+    /// Radii in points, keyed by the native screen size in pixels, in portrait
+    static let radii: [(nativeSize: CGSize, radius: CGFloat)] = [
+        // iPhone X, Xs, 11 Pro
+        (CGSize(width: 1125, height: 2436), 39),
+        // iPhone Xs Max, 11 Pro Max
+        (CGSize(width: 1242, height: 2688), 39),
+        // iPhone Xʀ, 11
+        (CGSize(width: 828, height: 1792), 41.5),
+        // iPhone 12 mini, 13 mini
+        (CGSize(width: 1080, height: 2340), 44),
+        // iPhone 12, 12 Pro, 13, 13 Pro, 14, 16e
+        (CGSize(width: 1170, height: 2532), 47.33),
+        // iPhone 12 Pro Max, 13 Pro Max, 14 Plus
+        (CGSize(width: 1284, height: 2778), 53.33),
+        // iPhone 14 Pro, 15, 15 Pro, 16
+        (CGSize(width: 1179, height: 2556), 55),
+        // iPhone 14 Pro Max, 15 Plus, 15 Pro Max, 16 Plus
+        (CGSize(width: 1290, height: 2796), 55),
+        // iPhone 16 Pro, 17, 17 Pro
+        (CGSize(width: 1206, height: 2622), 62),
+        // iPhone 16 Pro Max, 17 Pro Max
+        (CGSize(width: 1320, height: 2868), 62),
+        // iPhone Air
+        (CGSize(width: 1260, height: 2736), 62),
+        // iPad Pro 11-inch (1st to 4th generation)
+        (CGSize(width: 1668, height: 2388), 18),
+        // iPad Pro 12.9-inch (3rd to 6th generation), iPad Air 13-inch
+        (CGSize(width: 2048, height: 2732), 18),
+        // iPad Air (4th and 5th generation), iPad Air 11-inch. See `largeCornersPads` for the other ones.
+        (CGSize(width: 1640, height: 2360), 18),
+        // iPad mini (6th generation), iPad mini (A17 Pro)
+        (CGSize(width: 1488, height: 2266), 21.5),
+        // iPad Pro 11-inch (M4 and later)
+        (CGSize(width: 1668, height: 2420), 30),
+        // iPad Pro 13-inch (M4 and later)
+        (CGSize(width: 2064, height: 2752), 30),
+    ]
+
+    /// iPad (10th generation) and iPad (A16) share the iPad Air screen size, with larger corners
+    static let largeCornersPads: Set<String> = ["iPad13,18", "iPad13,19", "iPad15,7", "iPad15,8"]
+
+    /// The screen corner radius of the device, if it's a known one
+    static func radius(nativeSize: CGSize, modelIdentifier: String?) -> CGFloat? {
+        let portraitSize = CGSize(width: min(nativeSize.width, nativeSize.height), height: max(nativeSize.width, nativeSize.height))
+        if portraitSize == CGSize(width: 1640, height: 2360), let model = modelIdentifier, largeCornersPads.contains(model) {
+            return 25
+        }
+        return radii.first { $0.nativeSize == portraitSize }?.radius
+    }
+
+    /// A rough estimate for unknown devices: the notch, or the dynamic island, roughly matches the corners
+    static func estimatedRadius(safeAreaInsets insets: UIEdgeInsets) -> CGFloat {
+        return max(insets.top, insets.left, insets.right)
+    }
+
+    /// The model identifier of the device, like "iPhone17,1"
+    static var modelIdentifier: String? {
+        if let simulated = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] {
+            return simulated
+        }
+        var systemInfo = utsname()
+        uname(&systemInfo)
+        return withUnsafeBytes(of: &systemInfo.machine) { buffer in
+            String(decoding: buffer.prefix { $0 != 0 }, as: UTF8.self)
+        }
+    }
 }

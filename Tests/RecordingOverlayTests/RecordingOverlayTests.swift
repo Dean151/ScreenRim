@@ -113,9 +113,53 @@ final class RecordingOverlayTests: XCTestCase {
         let overlay = RecordingOverlay()
         overlay.length = 5
         overlay.cornerRadius = 40
-        XCTAssertEqual(overlay.overlay.border.layer.cornerRadius, 45, "The border overflows the screen by its length")
+        XCTAssertEqual(borderRadii(of: overlay), CornerRadii(uniform: 45), "The border overflows the screen by its length")
         overlay.cornerRadius = 0
-        XCTAssertEqual(overlay.overlay.border.layer.cornerRadius, 0)
+        XCTAssertEqual(borderRadii(of: overlay), CornerRadii(uniform: 0))
+    }
+
+    func testAutomaticCornerRadii() throws {
+        guard #available(iOS 26.0, tvOS 26.0, *) else {
+            throw XCTSkip("UIKit provides the window corners starting with iOS 26")
+        }
+        let overlay = RecordingOverlay()
+        overlay.length = 5
+        let window = overlay.overlay
+        window.frame = window.screen.bounds
+        window.layoutIfNeeded()
+        let probe = window.cornersProbe
+        let expected = CornerRadii(
+            topLeft: probe.effectiveRadius(corner: .topLeft),
+            topRight: probe.effectiveRadius(corner: .topRight),
+            bottomLeft: probe.effectiveRadius(corner: .bottomLeft),
+            bottomRight: probe.effectiveRadius(corner: .bottomRight)
+        )
+        XCTAssertEqual(window.automaticCornerRadii, expected)
+        XCTAssertEqual(borderRadii(of: overlay), expected.map { $0 > 0 ? $0 + 5 : 0 })
+        #if os(tvOS)
+        XCTAssertEqual(expected, CornerRadii(uniform: 0))
+        #endif
+    }
+
+    func testScreenCornersLookup() {
+        // iPhone 16 Pro, in both orientations
+        XCTAssertEqual(ScreenCorners.radius(nativeSize: CGSize(width: 1206, height: 2622), modelIdentifier: "iPhone17,1"), 62)
+        XCTAssertEqual(ScreenCorners.radius(nativeSize: CGSize(width: 2622, height: 1206), modelIdentifier: "iPhone17,1"), 62)
+        // iPhone 12 mini renders at a larger size, its native size tells it apart
+        XCTAssertEqual(ScreenCorners.radius(nativeSize: CGSize(width: 1080, height: 2340), modelIdentifier: "iPhone13,1"), 44)
+        // iPad Air and iPad (10th generation) share their screen size, not their corners
+        XCTAssertEqual(ScreenCorners.radius(nativeSize: CGSize(width: 1640, height: 2360), modelIdentifier: "iPad13,16"), 18)
+        XCTAssertEqual(ScreenCorners.radius(nativeSize: CGSize(width: 1640, height: 2360), modelIdentifier: "iPad13,18"), 25)
+        XCTAssertEqual(ScreenCorners.radius(nativeSize: CGSize(width: 1640, height: 2360), modelIdentifier: nil), 18)
+        // iPad Pro 13-inch (M4)
+        XCTAssertEqual(ScreenCorners.radius(nativeSize: CGSize(width: 2064, height: 2752), modelIdentifier: "iPad16,5"), 30)
+        // Unknown screen
+        XCTAssertNil(ScreenCorners.radius(nativeSize: CGSize(width: 100, height: 200), modelIdentifier: nil))
+    }
+
+    func testModelIdentifier() {
+        XCTAssertNotNil(ScreenCorners.modelIdentifier)
+        XCTAssertFalse(ScreenCorners.modelIdentifier?.isEmpty ?? true)
     }
 
     func testBreathingAnimation() {
@@ -189,6 +233,20 @@ final class RecordingOverlayTests: XCTestCase {
 
     func testWindowLevel() {
         XCTAssertGreaterThan(RecordingOverlay().overlay.windowLevel, .normal)
+    }
+
+    /// The corner radii the border is drawn with
+    private func borderRadii(of overlay: RecordingOverlay) -> CornerRadii {
+        let border = overlay.overlay.border
+        if #available(iOS 26.0, tvOS 26.0, *) {
+            return CornerRadii(
+                topLeft: border.effectiveRadius(corner: .topLeft),
+                topRight: border.effectiveRadius(corner: .topRight),
+                bottomLeft: border.effectiveRadius(corner: .bottomLeft),
+                bottomRight: border.effectiveRadius(corner: .bottomRight)
+            )
+        }
+        return CornerRadii(uniform: border.layer.cornerRadius)
     }
 
     /// Runs the main run loop until the condition is met, failing after the timeout
