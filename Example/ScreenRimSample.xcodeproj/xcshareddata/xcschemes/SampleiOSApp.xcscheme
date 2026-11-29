@@ -18,7 +18,7 @@
                BlueprintIdentifier = "0A51C0DE0000000000000010"
                BuildableName = "SampleiOSApp.app"
                BlueprintName = "SampleiOSApp"
-               ReferencedContainer = "container:RecordingOverlaySample.xcodeproj">
+               ReferencedContainer = "container:ScreenRimSample.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -47,7 +47,7 @@
                BlueprintIdentifier = "0A51C0DE0000000000000010"
                BuildableName = "SampleiOSApp.app"
                BlueprintName = "SampleiOSApp"
-               ReferencedContainer = "container:RecordingOverlaySample.xcodeproj">
+               ReferencedContainer = "container:ScreenRimSample.xcodeproj">
             </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
@@ -64,7 +64,7 @@
                BlueprintIdentifier = "0A51C0DE0000000000000010"
                BuildableName = "SampleiOSApp.app"
                BlueprintName = "SampleiOSApp"
-               ReferencedContainer = "container:RecordingOverlaySample.xcodeproj">
+               ReferencedContainer = "container:ScreenRimSample.xcodeproj">
             </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>

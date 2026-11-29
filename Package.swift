@@ -4,17 +4,17 @@
 import PackageDescription
 
 let package = Package(
-    name: "RecordingOverlay",
+    name: "ScreenRim",
     platforms: [.iOS(.v15), .tvOS(.v15)],
     products: [
         .library(
-            name: "RecordingOverlay",
-            targets: ["RecordingOverlay"]),
+            name: "ScreenRim",
+            targets: ["ScreenRim"]),
     ],
     targets: [
-        .target(name: "RecordingOverlay"),
+        .target(name: "ScreenRim"),
         .testTarget(
-            name: "RecordingOverlayTests",
-            dependencies: ["RecordingOverlay"]),
+            name: "ScreenRimTests",
+            dependencies: ["ScreenRim"]),
     ]
 )

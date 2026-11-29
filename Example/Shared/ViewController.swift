@@ -20,12 +20,12 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-import RecordingOverlay
+import ScreenRim
 import UIKit
 
 class ViewController: UIViewController {
 
-    let overlay = RecordingOverlay()
+    let overlay = ScreenRim()
 
     @IBOutlet weak var addButton: UIButton!
     @IBOutlet weak var changeColorButton: UIButton!

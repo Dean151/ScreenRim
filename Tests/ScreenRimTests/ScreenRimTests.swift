@@ -21,20 +21,20 @@
 // SOFTWARE.
 
 import XCTest
-@testable import RecordingOverlay
+@testable import ScreenRim
 
 @MainActor
-final class RecordingOverlayTests: XCTestCase {
+final class ScreenRimTests: XCTestCase {
 
     func testAutoretain() {
-        weak var weakOverlay: RecordingOverlay?
-        var overlay: RecordingOverlay? = RecordingOverlay()
+        weak var weakOverlay: ScreenRim?
+        var overlay: ScreenRim? = ScreenRim()
         weakOverlay = overlay
         XCTAssertNotNil(weakOverlay)
         overlay = nil
         XCTAssertNil(weakOverlay, "An overlay that isn't shown shouldn't retain itself")
 
-        overlay = RecordingOverlay()
+        overlay = ScreenRim()
         weakOverlay = overlay
         weakOverlay?.show()
         overlay = nil
@@ -45,9 +45,9 @@ final class RecordingOverlayTests: XCTestCase {
     }
 
     func testHideBeforeShow() {
-        weak var weakOverlay: RecordingOverlay?
+        weak var weakOverlay: ScreenRim?
         autoreleasepool {
-            let overlay = RecordingOverlay()
+            let overlay = ScreenRim()
             weakOverlay = overlay
             overlay.hide(animated: false)
             overlay.hide()
@@ -57,8 +57,8 @@ final class RecordingOverlayTests: XCTestCase {
     }
 
     func testAnimatedHide() {
-        weak var weakOverlay: RecordingOverlay?
-        weakOverlay = RecordingOverlay.show(animated: false)
+        weak var weakOverlay: ScreenRim?
+        weakOverlay = ScreenRim.show(animated: false)
         weakOverlay?.hide()
         XCTAssertNotNil(weakOverlay, "The overlay should stay alive while the hide animation runs")
         XCTAssertEqual(weakOverlay?.isVisible, false)
@@ -67,7 +67,7 @@ final class RecordingOverlayTests: XCTestCase {
     }
 
     func testAnimatedHideWithoutBreathing() {
-        let overlay = RecordingOverlay()
+        let overlay = ScreenRim()
         overlay.isBreathing = false
         overlay.show()
         overlay.hide()
@@ -77,7 +77,7 @@ final class RecordingOverlayTests: XCTestCase {
     }
 
     func testShowDuringHideAnimation() {
-        let overlay = RecordingOverlay.show(animated: false)
+        let overlay = ScreenRim.show(animated: false)
         overlay.hide()
         overlay.show()
         // Outlast the interrupted hide animation (0.25s), which must not hide the overlay
@@ -89,7 +89,7 @@ final class RecordingOverlayTests: XCTestCase {
     }
 
     func testHideShowHide() {
-        let overlay = RecordingOverlay.show(animated: false)
+        let overlay = ScreenRim.show(animated: false)
         overlay.hide()
         overlay.show()
         overlay.hide()
@@ -101,7 +101,7 @@ final class RecordingOverlayTests: XCTestCase {
     }
 
     func testIsVisible() {
-        let overlay = RecordingOverlay()
+        let overlay = ScreenRim()
         XCTAssertFalse(overlay.isVisible)
         overlay.show(animated: false)
         XCTAssertTrue(overlay.isVisible)
@@ -110,7 +110,7 @@ final class RecordingOverlayTests: XCTestCase {
     }
 
     func testCornerRadiusOverride() {
-        let overlay = RecordingOverlay()
+        let overlay = ScreenRim()
         overlay.length = 5
         overlay.cornerRadius = 40
         XCTAssertEqual(borderRadii(of: overlay), CornerRadii(uniform: 45), "The border overflows the screen by its length")
@@ -122,7 +122,7 @@ final class RecordingOverlayTests: XCTestCase {
         guard #available(iOS 26.0, tvOS 26.0, *) else {
             throw XCTSkip("UIKit provides the window corners starting with iOS 26")
         }
-        let overlay = RecordingOverlay()
+        let overlay = ScreenRim()
         overlay.length = 5
         let window = overlay.overlay
         window.frame = window.screen.bounds
@@ -163,7 +163,7 @@ final class RecordingOverlayTests: XCTestCase {
     }
 
     func testBreathingAnimation() {
-        let overlay = RecordingOverlay()
+        let overlay = ScreenRim()
         let layer = overlay.overlay.border.layer
         XCTAssertNotNil(layer.animation(forKey: "breathe"))
 
@@ -176,7 +176,7 @@ final class RecordingOverlayTests: XCTestCase {
     }
 
     func testInteractableViewsAreNotRetained() {
-        let overlay = RecordingOverlay()
+        let overlay = ScreenRim()
         let keptView = UIView()
         weak var releasedView: UIView?
         autoreleasepool {
@@ -189,7 +189,7 @@ final class RecordingOverlayTests: XCTestCase {
     }
 
     func testInteractionsStateSurvivesHiding() {
-        let overlay = RecordingOverlay()
+        let overlay = ScreenRim()
         overlay.disableInteractions()
         XCTAssertFalse(overlay.areInteractionsEnabled)
         overlay.show(animated: false)
@@ -208,7 +208,7 @@ final class RecordingOverlayTests: XCTestCase {
         window.isHidden = false
         defer { window.isHidden = true }
 
-        let overlay = RecordingOverlay()
+        let overlay = ScreenRim()
         overlay.overlay.frame = window.frame
         overlay.overlay.isHidden = false
         defer { overlay.overlay.isHidden = true }
@@ -232,11 +232,11 @@ final class RecordingOverlayTests: XCTestCase {
     }
 
     func testWindowLevel() {
-        XCTAssertGreaterThan(RecordingOverlay().overlay.windowLevel, .normal)
+        XCTAssertGreaterThan(ScreenRim().overlay.windowLevel, .normal)
     }
 
     /// The corner radii the border is drawn with
-    private func borderRadii(of overlay: RecordingOverlay) -> CornerRadii {
+    private func borderRadii(of overlay: ScreenRim) -> CornerRadii {
         let border = overlay.overlay.border
         if #available(iOS 26.0, tvOS 26.0, *) {
             return CornerRadii(

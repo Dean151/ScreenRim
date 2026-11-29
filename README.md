@@ -1,9 +1,9 @@
-# RecordingOverlay
+# ScreenRim
 
-[![](https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2FDean151%2FRecordingOverlay%2Fbadge%3Ftype%3Dswift-versions)](https://swiftpackageindex.com/Dean151/RecordingOverlay)
-[![](https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2FDean151%2FRecordingOverlay%2Fbadge%3Ftype%3Dplatforms)](https://swiftpackageindex.com/Dean151/RecordingOverlay)
+[![](https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2FDean151%2FScreenRim%2Fbadge%3Ftype%3Dswift-versions)](https://swiftpackageindex.com/Dean151/ScreenRim)
+[![](https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2FDean151%2FScreenRim%2Fbadge%3Ftype%3Dplatforms)](https://swiftpackageindex.com/Dean151/ScreenRim)
 
-![Overlay preview](https://github.com/Dean151/RecordingOverlay/blob/main/Screenshots/preview.png)
+![Overlay preview](https://github.com/Dean151/ScreenRim/blob/main/Screenshots/preview.png)
 
 Adds a UIWindow containing a border layer of the color of your choice. Perfect to show an active state, or a recording state.
 
@@ -28,15 +28,21 @@ Adds a UIWindow containing a border layer of the color of your choice. Perfect t
 Add this repository to your project as a Swift package:
 
 ```
-.package(url: "https://github.com/Dean151/RecordingOverlay.git", from: "0.4.0")
+.package(url: "https://github.com/Dean151/ScreenRim.git", from: "1.0.0-beta1")
 ```
+
+### Migrating from RecordingOverlay
+
+The library was previously named RecordingOverlay. Starting with 1.0.0, the package, the product and the module are named ScreenRim:
+- Replace `import RecordingOverlay` with `import ScreenRim`, and depend on the `ScreenRim` product
+- The `RecordingOverlay` class is now `ScreenRim`. The former name stays available as a deprecated alias, so your code keeps compiling with a warning
 
 ### Usage
 
 You can instantiate a basic overlay with a static helper
 ```
 // Show an overlay for 3s
-let overlay = RecordingOverlay.show()
+let overlay = ScreenRim.show()
 DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
     overlay.hide()
 }
@@ -44,21 +50,21 @@ DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
 
 The overlay is displayed in the active window scene. When your app has several scenes, you can provide the one to use:
 ```
-let overlay = RecordingOverlay.show(on: view.window?.windowScene)
+let overlay = ScreenRim.show(on: view.window?.windowScene)
 // or
-let overlay = RecordingOverlay(windowScene: view.window?.windowScene)
+let overlay = ScreenRim(windowScene: view.window?.windowScene)
 ```
 
 Or you may want to set things up a bit more:
 ```
 // If you don't need your settings to persist after hiding,
 // Store it in a weak variable. The overlay will retain itself while being shown.
-weak var overlay: RecordingOverlay?
+weak var overlay: ScreenRim?
 
 func viewDidAppear(_ animated: Bool) {
     super.viewDidAppear(animated)
     
-    let overlay = RecordingOverlay()
+    let overlay = ScreenRim()
     
     // Change the color
     overlay.color = .blue

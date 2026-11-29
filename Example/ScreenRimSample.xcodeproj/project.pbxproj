@@ -7,8 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		0A51C0DE0000000000000023 /* RecordingOverlay in Frameworks */ = {isa = PBXBuildFile; productRef = 0A51C0DE0000000000000021 /* RecordingOverlay */; };
-		0A51C0DE0000000000000024 /* RecordingOverlay in Frameworks */ = {isa = PBXBuildFile; productRef = 0A51C0DE0000000000000022 /* RecordingOverlay */; };
+		0A51C0DE0000000000000023 /* ScreenRim in Frameworks */ = {isa = PBXBuildFile; productRef = 0A51C0DE0000000000000021 /* ScreenRim */; };
+		0A51C0DE0000000000000024 /* ScreenRim in Frameworks */ = {isa = PBXBuildFile; productRef = 0A51C0DE0000000000000022 /* ScreenRim */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -39,7 +39,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				0A51C0DE0000000000000023 /* RecordingOverlay in Frameworks */,
+				0A51C0DE0000000000000023 /* ScreenRim in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -47,7 +47,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				0A51C0DE0000000000000024 /* RecordingOverlay in Frameworks */,
+				0A51C0DE0000000000000024 /* ScreenRim in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -94,7 +94,7 @@
 			);
 			name = SampleiOSApp;
 			packageProductDependencies = (
-				0A51C0DE0000000000000021 /* RecordingOverlay */,
+				0A51C0DE0000000000000021 /* ScreenRim */,
 			);
 			productName = SampleiOSApp;
 			productReference = 0A51C0DE0000000000000007 /* SampleiOSApp.app */;
@@ -118,7 +118,7 @@
 			);
 			name = SampleTvOSApp;
 			packageProductDependencies = (
-				0A51C0DE0000000000000022 /* RecordingOverlay */,
+				0A51C0DE0000000000000022 /* ScreenRim */,
 			);
 			productName = SampleTvOSApp;
 			productReference = 0A51C0DE0000000000000008 /* SampleTvOSApp.app */;
@@ -142,7 +142,7 @@
 					};
 				};
 			};
-			buildConfigurationList = 0A51C0DE0000000000000030 /* Build configuration list for PBXProject "RecordingOverlaySample" */;
+			buildConfigurationList = 0A51C0DE0000000000000030 /* Build configuration list for PBXProject "ScreenRimSample" */;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -422,7 +422,7 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		0A51C0DE0000000000000030 /* Build configuration list for PBXProject "RecordingOverlaySample" */ = {
+		0A51C0DE0000000000000030 /* Build configuration list for PBXProject "ScreenRimSample" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				0A51C0DE0000000000000031 /* Debug */,
@@ -459,13 +459,13 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		0A51C0DE0000000000000021 /* RecordingOverlay */ = {
+		0A51C0DE0000000000000021 /* ScreenRim */ = {
 			isa = XCSwiftPackageProductDependency;
-			productName = RecordingOverlay;
+			productName = ScreenRim;
 		};
-		0A51C0DE0000000000000022 /* RecordingOverlay */ = {
+		0A51C0DE0000000000000022 /* ScreenRim */ = {
 			isa = XCSwiftPackageProductDependency;
-			productName = RecordingOverlay;
+			productName = ScreenRim;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

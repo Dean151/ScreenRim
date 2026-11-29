@@ -27,10 +27,10 @@ import UIKit
 
 /// Interface exposing a few helpers to show an overlay quickly
 @MainActor
-public final class RecordingOverlay {
+public final class ScreenRim {
 
-    var autoRetainer: RecordingOverlay?
-    let overlay: RecordingOverlayWindow
+    var autoRetainer: ScreenRim?
+    let overlay: ScreenRimWindow
     weak var previousKeyWindow: UIWindow?
 
     /// True while the hide animation runs. The overlay is still visible during that time.
@@ -43,7 +43,7 @@ public final class RecordingOverlay {
     /// - Parameter windowScene: The scene the overlay is displayed in.
     ///   When nil, the overlay attaches to the active window scene when it is shown.
     public init(windowScene: UIWindowScene? = nil) {
-        self.overlay = RecordingOverlayWindow(overlayScene: windowScene)
+        self.overlay = ScreenRimWindow(overlayScene: windowScene)
     }
 
     /// Will initialize and show the overlay
@@ -51,8 +51,8 @@ public final class RecordingOverlay {
     ///   When nil, the overlay attaches to the active window scene.
     /// - Parameter animated: Should the overlay appear with an animation?
     @discardableResult
-    public static func show(on windowScene: UIWindowScene? = nil, animated: Bool = true) -> RecordingOverlay {
-        return RecordingOverlay(windowScene: windowScene).show(animated: animated)
+    public static func show(on windowScene: UIWindowScene? = nil, animated: Bool = true) -> ScreenRim {
+        return ScreenRim(windowScene: windowScene).show(animated: animated)
     }
 
     /// The window scene the overlay is displayed in.
@@ -69,7 +69,7 @@ public final class RecordingOverlay {
     /// Will show the overlay if not already shown
     /// - Parameter animated: Should the overlay appear with an animation?
     @discardableResult
-    public func show(animated: Bool = true) -> RecordingOverlay {
+    public func show(animated: Bool = true) -> ScreenRim {
         let isAppearing = overlay.isHidden || isHiding
         // When interrupting a hide animation, grow the border back from where it is
         let currentWidth = isHiding ? overlay.border.layer.presentation()?.borderWidth ?? 0 : 0
@@ -216,9 +216,13 @@ public final class RecordingOverlay {
     }
 }
 
+/// The former name of ScreenRim
+@available(*, deprecated, renamed: "ScreenRim")
+public typealias RecordingOverlay = ScreenRim
+
 // MARK: Private helpers
 
-extension RecordingOverlay {
+extension ScreenRim {
     func animation(from: CGFloat, to: CGFloat) -> CAAnimation {
         let animation = CABasicAnimation(keyPath: "borderWidth")
         animation.timingFunction = .init(name: to > from ? .easeOut : .easeIn)
@@ -246,7 +250,7 @@ extension RecordingOverlay {
 
     func attachToSceneIfNeeded() {
         if overlay.windowScene == nil {
-            overlay.windowScene = RecordingOverlay.activeWindowScene()
+            overlay.windowScene = ScreenRim.activeWindowScene()
         }
     }
 
@@ -275,7 +279,7 @@ extension RecordingOverlay {
 
 // MARK: Private subclass of UIWindow
 
-final class RecordingOverlayWindow: UIWindow {
+final class ScreenRimWindow: UIWindow {
 
     /// The view drawing the border. It overflows the window by `length` on every side,
     /// so only half of its border is visible on screen.
